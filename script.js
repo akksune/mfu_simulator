@@ -217,7 +217,18 @@ function renderStep(step, animate = true) {
     frame.appendChild(top);
     const pageText = document.createElement("div");
     pageText.className = "frame-page";
-    pageText.textContent = page === null ? "—" : String(page).padStart(2, "0");
+    if (effect.includes("replaced-in")) {
+      pageText.classList.add("is-replacing");
+      const outgoingPage = document.createElement("span");
+      outgoingPage.className = "page-motion page-motion-out";
+      outgoingPage.textContent = String(state.evicted).padStart(2, "0");
+      const incomingPage = document.createElement("span");
+      incomingPage.className = "page-motion page-motion-in";
+      incomingPage.textContent = String(page).padStart(2, "0");
+      pageText.append(outgoingPage, incomingPage);
+    } else {
+      pageText.textContent = page === null ? "—" : String(page).padStart(2, "0");
+    }
     frame.appendChild(pageText);
     const bottom = document.createElement("div");
     bottom.className = "frame-bottom";
@@ -231,6 +242,13 @@ function renderStep(step, animate = true) {
       effect.includes("entering") ||
       effect.includes("replaced-in")
     ) {
+      if (effect.includes("replaced-in")) {
+        const outgoingTag = document.createElement("span");
+        outgoingTag.className = "frame-tag frame-tag-out";
+        outgoingTag.textContent = `OUT ${String(state.evicted).padStart(2, "0")}`;
+        frame.appendChild(outgoingTag);
+      }
+
       const tag = document.createElement("span");
       tag.className = "frame-tag";
       tag.textContent = effect.includes("hit") ? "HIT" : "IN";

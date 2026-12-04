@@ -414,11 +414,6 @@ h1 span {
   background: #f8efcf;
 }
 
-.frame.replacing {
-  border-color: var(--red-dark);
-  background: #f6dfdc;
-}
-
 .frame.replaced-in {
   border-color: var(--green-dark);
   background: #e2efdc;
@@ -428,13 +423,28 @@ h1 span {
   animation: hitPulse 0.65s ease;
 }
 
-.frame.entering .frame-page,
-.frame.replaced-in .frame-page {
+.frame.entering .frame-page {
   animation: pageEnter 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
-.frame.replacing .frame-page {
+.frame.replaced-in .frame-page {
+  position: relative;
+  isolation: isolate;
+}
+
+.page-motion {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.page-motion-out {
   animation: pageExit 0.42s ease both;
+}
+
+.page-motion-in {
+  animation: pageEnter 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) 0.42s both;
 }
 
 .frame.tie {
@@ -443,8 +453,7 @@ h1 span {
 }
 
 .frame.hit .frame-page::after,
-.frame.entering .frame-page::after,
-.frame.replaced-in .frame-page::after {
+.frame.entering .frame-page::after {
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -465,6 +474,12 @@ h1 span {
   font: 8px "DM Mono", monospace;
 }
 
+.frame-tag-out {
+  right: auto;
+  left: 8px;
+  color: var(--red-dark);
+}
+
 .frame.hit .frame-tag {
   color: var(--green-dark);
 }
@@ -472,10 +487,6 @@ h1 span {
 .frame.entering .frame-tag,
 .frame.replaced-in .frame-tag {
   color: #8b6b19;
-}
-
-.frame.replacing .frame-tag {
-  color: var(--red-dark);
 }
 
 .content-update {
@@ -1212,6 +1223,7 @@ footer {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
