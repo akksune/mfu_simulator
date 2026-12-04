@@ -4,6 +4,7 @@ let simulation = [];
 let currentStep = 0;
 let timer = null;
 let lastAnimationTimer = null;
+let referencePages = [];
 
 function parseSequence(value) {
   return value
@@ -34,6 +35,7 @@ function setAnimatedText(element, value, animate) {
 function buildSimulation(sequence, frameCount) {
   const frames = Array(frameCount).fill(null);
   const frequency = {};
+  const totalFrequency = {};
   const loadedAt = {};
   const history = [];
   let hits = 0,
@@ -45,6 +47,7 @@ function buildSimulation(sequence, frameCount) {
     requested: null,
     frames: [...frames],
     frequency: {},
+    totalFrequency: {},
     hits,
     faults,
     replacements,
@@ -59,6 +62,7 @@ function buildSimulation(sequence, frameCount) {
   });
 
   sequence.forEach((page, index) => {
+    totalFrequency[page] = (totalFrequency[page] ?? 0) + 1;
     const existing = frames.indexOf(page);
     let type,
       evicted = null,
@@ -95,6 +99,7 @@ function buildSimulation(sequence, frameCount) {
         comparison = {
           frequency: { ...frequency },
           pages: [...candidates],
+          selected: evicted,
         };
         victimSlot = frames.indexOf(evicted);
         if (candidates.length > 1) tie = [...candidates];
@@ -118,6 +123,7 @@ function buildSimulation(sequence, frameCount) {
       requested: page,
       frames: [...frames],
       frequency: { ...frequency },
+      totalFrequency: { ...totalFrequency },
       hits,
       faults,
       replacements,
@@ -141,6 +147,8 @@ function startSimulation(autoPlay = true) {
     if (!sequence.length) throw new Error("Enter at least one page number.");
     if (!Number.isInteger(frameCount) || frameCount < 1 || frameCount > 8)
       throw new Error("Choose between 1 and 8 memory frames.");
+    referencePages = [...new Set(sequence)].sort((a, b) => a - b);
+    $("frequencyTracker").replaceChildren();
     simulation = buildSimulation(sequence, frameCount);
     currentStep = 0;
     $("inputError").textContent = "";
@@ -286,49 +294,76 @@ function renderFrequency(state, animate = false) {
   const container = $("frequencyTracker");
   const comparison = state.comparison;
   const frequency = state.frequency;
+  const totalFrequency = state.totalFrequency ?? {};
 
-  const entries = Object.entries(frequency).sort(
-    (a, b) => Number(a[0]) - Number(b[0]),
-  );
-
-  const slots = container.querySelectorAll(".frequency-card");
-
-  slots.forEach((slot, index) => {
-    const label = slot.querySelector(".frequency-card-label");
-    const marks = slot.querySelector(".tally-marks");
-    const total = slot.querySelector(".tally-total");
-
-    const entry = entries[index];
-    const page = entry ? Number(entry[0]) : null;
-
-    if (entry) {
-      const [, count] = entry;
-
-      setAnimatedText(label, `PAGE ${page}`, animate);
-      setAnimatedText(marks, "|".repeat(Math.min(count, 8)), animate);
-      setAnimatedText(total, count, animate);
-
-      slot.classList.remove("empty-slot");
-      slot.classList.toggle("comparing", comparison?.pages.includes(page) ?? false);
-      slot.classList.toggle("current-page", state.requested === page);
-      slot.title = state.requested === page
-        ? `Page ${page} was just accessed. Its use count is ${count}.`
-        : comparison?.pages.includes(page)
-          ? `Page ${page} is tied for the highest frequency.`
-          : "";
-    } else {
-      setAnimatedText(label, "EMPTY", animate);
-      setAnimatedText(marks, "—", animate);
-      setAnimatedText(total, "0", animate);
-
-      slot.classList.add("empty-slot");
-      slot.classList.remove(
-        "comparing",
-        "current-page",
-      );
-      slot.removeAttribute("title");
+  referencePages.forEach((page) => {
+    let card = container.querySelector(`[data-page="${page}"]`);
+    if (!card) {
+      card = document.createElement("div");
+      card.className = "frequency-card";
+      card.dataset.page = page;
+      card.innerHTML =
+        '<span class="frequency-card-label"></span><span class="tally-marks"></span><strong class="tally-total"></strong>';
+      container.appendChild(card);
     }
+
+    const memoryCount = frequency[page] ?? 0;
+    const totalCount = totalFrequency[page] ?? 0;
+    const isResident = Object.hasOwn(frequency, page);
+    const label = card.querySelector(".frequency-card-label");
+    const marks = card.querySelector(".tally-marks");
+    const total = card.querySelector(".tally-total");
+
+    setAnimatedText(label, `PAGE ${page}`, animate);
+    renderTallyMarks(marks, totalCount);
+    setAnimatedText(total, `${memoryCount} / ${totalCount}`, animate);
+
+    card.classList.toggle("not-resident", !isResident);
+    card.classList.toggle("comparing", comparison?.pages.includes(page) ?? false);
+    card.classList.toggle(
+      "selected-for-eviction",
+      comparison?.selected === page,
+    );
+    card.classList.toggle("current-page", state.requested === page);
+    card.title =
+      `Page ${page}: ${memoryCount} use(s) while resident, ${totalCount} total reference(s).` +
+      (comparison?.selected === page
+        ? " Selected for eviction by MFU."
+        : comparison?.pages.includes(page)
+          ? " Compared as an MFU replacement candidate."
+          : "");
   });
+}
+
+function renderTallyMarks(container, count) {
+  container.replaceChildren();
+
+  if (count === 0) {
+    container.textContent = "—";
+    return;
+  }
+
+  const visibleMarks = Math.min(count, 20);
+  for (let index = 0; index < visibleMarks; index += 5) {
+    const group = document.createElement("span");
+    const marksInGroup = Math.min(5, visibleMarks - index);
+    group.className = `tally-group${marksInGroup === 5 ? " complete" : ""}`;
+
+    for (let mark = 0; mark < Math.min(marksInGroup, 4); mark++) {
+      const stroke = document.createElement("i");
+      stroke.className = "tally-stroke";
+      group.appendChild(stroke);
+    }
+
+    container.appendChild(group);
+  }
+
+  if (count > visibleMarks) {
+    const more = document.createElement("span");
+    more.className = "tally-overflow";
+    more.textContent = "…";
+    container.appendChild(more);
+  }
 }
 
 function renderHistory() {
@@ -385,8 +420,9 @@ function resetSimulation() {
   stopAutoPlay();
   simulation = [];
   currentStep = 0;
+  referencePages = [];
   $("frames").innerHTML = "";
-  renderFrequency({ frequency: {} });
+  $("frequencyTracker").replaceChildren();
   $("historyBody").innerHTML =
     '<div class="history-empty">Your page-by-page history will appear here.</div>';
   $("currentPage").textContent = "—";

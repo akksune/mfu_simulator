@@ -98,8 +98,8 @@
               <h2>MFU decision</h2>
             </div>
             <p class="decision-guide">
-              MFU removes the most-used page when memory is full. Green marks
-              the page just accessed; tie-break details appear below.
+              MFU evicts the resident page with the highest MEM count. Tally
+              marks and ALL track total requests; green marks the current page.
             </p>
             <div class="decision-state" id="decisionState">
               <span class="decision-icon">◎</span
@@ -112,50 +112,12 @@
             <div class="frequency-title">
               <span>FREQUENCY COMPARISON</span>
               <span class="candidate-key"><i></i> MFU CANDIDATE</span>
-              <span>USES</span>
+              <span>MEM / ALL</span>
             </div>
-            <div class="frequency-list" id="frequencyTracker">
-              <div class="frequency-card" data-slot="0">
-                <span class="frequency-card-label">—</span>
-                <span class="tally-marks">—</span>
-                <strong class="tally-total">0</strong>
-              </div>
-              <div class="frequency-card" data-slot="1">
-                <span class="frequency-card-label">—</span>
-                <span class="tally-marks">—</span>
-                <strong class="tally-total">0</strong>
-              </div>
-              <div class="frequency-card" data-slot="2">
-                <span class="frequency-card-label">—</span>
-                <span class="tally-marks">—</span>
-                <strong class="tally-total">0</strong>
-              </div>
-              <div class="frequency-card" data-slot="3">
-                <span class="frequency-card-label">—</span>
-                <span class="tally-marks">—</span>
-                <strong class="tally-total">0</strong>
-              </div>
-              <div class="frequency-card" data-slot="4">
-                <span class="frequency-card-label">—</span>
-                <span class="tally-marks">—</span>
-                <strong class="tally-total">0</strong>
-              </div>
-              <div class="frequency-card" data-slot="5">
-                <span class="frequency-card-label">—</span>
-                <span class="tally-marks">—</span>
-                <strong class="tally-total">0</strong>
-              </div>
-              <div class="frequency-card" data-slot="6">
-                <span class="frequency-card-label">—</span>
-                <span class="tally-marks">—</span>
-                <strong class="tally-total">0</strong>
-              </div>
-              <div class="frequency-card" data-slot="7">
-                <span class="frequency-card-label">—</span>
-                <span class="tally-marks">—</span>
-                <strong class="tally-total">0</strong>
-              </div>
-            </div>
+            <div
+              class="frequency-list"
+              id="frequencyTracker"
+              aria-label="Memory and cumulative page counts"></div>
             <div class="tie-note" id="tieNote" hidden></div>
           </section>
 
