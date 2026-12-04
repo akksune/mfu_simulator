@@ -97,59 +97,27 @@
               <span class="section-index">03</span>
               <h2>MFU decision</h2>
             </div>
+            <p class="decision-guide">
+              MFU evicts the resident page with the highest MEM count. Tally
+              marks and ALL track total requests; green marks the current page.
+            </p>
             <div class="decision-state" id="decisionState">
               <span class="decision-icon">◎</span
               ><span>Waiting for simulation</span>
             </div>
             <p class="decision-copy" id="explanation">
-              Press <b>Start simulation</b> to begin. The simulator will explain
-              each page access as it happens.
+              Start begins automatic playback. Watch the counts update as pages
+              are accessed.
             </p>
             <div class="frequency-title">
-              <span>FREQUENCY COMPARISON</span><span>USES</span>
+              <span>FREQUENCY COMPARISON</span>
+              <span class="candidate-key"><i></i> MFU CANDIDATE</span>
+              <span>MEM / ALL</span>
             </div>
-            <div class="frequency-list" id="frequencyTracker">
-              <div class="frequency-card" data-slot="0">
-                <span class="frequency-card-label">—</span>
-                <span class="tally-marks">—</span>
-                <strong class="tally-total">0</strong>
-              </div>
-              <div class="frequency-card" data-slot="1">
-                <span class="frequency-card-label">—</span>
-                <span class="tally-marks">—</span>
-                <strong class="tally-total">0</strong>
-              </div>
-              <div class="frequency-card" data-slot="2">
-                <span class="frequency-card-label">—</span>
-                <span class="tally-marks">—</span>
-                <strong class="tally-total">0</strong>
-              </div>
-              <div class="frequency-card" data-slot="3">
-                <span class="frequency-card-label">—</span>
-                <span class="tally-marks">—</span>
-                <strong class="tally-total">0</strong>
-              </div>
-              <div class="frequency-card" data-slot="4">
-                <span class="frequency-card-label">—</span>
-                <span class="tally-marks">—</span>
-                <strong class="tally-total">0</strong>
-              </div>
-              <div class="frequency-card" data-slot="5">
-                <span class="frequency-card-label">—</span>
-                <span class="tally-marks">—</span>
-                <strong class="tally-total">0</strong>
-              </div>
-              <div class="frequency-card" data-slot="6">
-                <span class="frequency-card-label">—</span>
-                <span class="tally-marks">—</span>
-                <strong class="tally-total">0</strong>
-              </div>
-              <div class="frequency-card" data-slot="7">
-                <span class="frequency-card-label">—</span>
-                <span class="tally-marks">—</span>
-                <strong class="tally-total">0</strong>
-              </div>
-            </div>
+            <div
+              class="frequency-list"
+              id="frequencyTracker"
+              aria-label="Memory and cumulative page counts"></div>
             <div class="tie-note" id="tieNote" hidden></div>
           </section>
 
@@ -170,42 +138,43 @@
             </div>
           </section>
 
-          <section class="controls-panel panel">
-            <div class="section-heading">
-              <span class="section-index">05</span>
-              <h2>Playback</h2>
-            </div>
-            <div class="playback-buttons">
-              <button class="button button-quiet" id="prevBtn" disabled>
-                ← Previous
-              </button>
-              <button class="button button-primary" id="nextBtn" disabled>
-                Next →
-              </button>
-              <button class="button button-auto" id="autoBtn" disabled>
-                ▶ Auto play
-              </button>
-            </div>
-            <p class="keyboard-hint">
-              Move through the sequence one step at a time.
-            </p>
-          </section>
         </aside>
-      </section>
 
-      <section class="history-panel panel">
-        <div class="history-header">
+        <section class="history-panel panel">
+          <div class="history-header">
+            <div class="section-heading">
+              <span class="section-index">06</span>
+              <h2>Access history</h2>
+            </div>
+            <span class="history-caption">A record of each memory decision</span>
+          </div>
+          <div class="history-list" id="historyBody">
+            <div class="history-empty">
+              Your page-by-page history will appear here.
+            </div>
+          </div>
+        </section>
+
+        <section class="controls-panel panel">
           <div class="section-heading">
-            <span class="section-index">06</span>
-            <h2>Access history</h2>
+            <span class="section-index">05</span>
+            <h2>Playback</h2>
           </div>
-          <span class="history-caption">A record of each memory decision</span>
-        </div>
-        <div class="history-list" id="historyBody">
-          <div class="history-empty">
-            Your page-by-page history will appear here.
+          <div class="playback-buttons">
+            <button class="button button-quiet" id="prevBtn" disabled>
+              ← Previous
+            </button>
+            <button class="button button-primary" id="nextBtn" disabled>
+              Next →
+            </button>
+            <button class="button button-auto" id="autoBtn" disabled>
+              ▶ Auto play
+            </button>
           </div>
-        </div>
+          <p class="keyboard-hint">
+            Move through the sequence one step at a time.
+          </p>
+        </section>
       </section>
 
       <footer>

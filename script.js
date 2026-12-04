@@ -4,6 +4,7 @@ let simulation = [];
 let currentStep = 0;
 let timer = null;
 let lastAnimationTimer = null;
+let referencePages = [];
 
 function parseSequence(value) {
   return value
@@ -17,11 +18,24 @@ function parseSequence(value) {
     });
 }
 
+function setAnimatedText(element, value, animate) {
+  const text = String(value);
+  const changed = element.textContent !== text;
+  element.textContent = text;
+  element.classList.remove("content-update");
+
+  if (animate && changed) {
+    void element.offsetWidth;
+    element.classList.add("content-update");
+  }
+}
+
 // MFU: evict the resident page with the highest frequency.
 // FIFO tie-break: among tied pages, evict the one loaded earliest.
 function buildSimulation(sequence, frameCount) {
   const frames = Array(frameCount).fill(null);
   const frequency = {};
+  const totalFrequency = {};
   const loadedAt = {};
   const history = [];
   let hits = 0,
@@ -33,23 +47,27 @@ function buildSimulation(sequence, frameCount) {
     requested: null,
     frames: [...frames],
     frequency: {},
+    totalFrequency: {},
     hits,
     faults,
     replacements,
     type: "idle",
     evicted: null,
     victimSlot: null,
+    comparison: null,
     explanation:
-      "Ready. The memory frames are empty. Start with the first page request.",
+      "Start begins automatic playback. Watch the page requests and counts update as the simulation runs.",
     decision: "Waiting for simulation",
     tie: null,
   });
 
   sequence.forEach((page, index) => {
+    totalFrequency[page] = (totalFrequency[page] ?? 0) + 1;
     const existing = frames.indexOf(page);
     let type,
       evicted = null,
       victimSlot = null,
+      comparison = null,
       tie = null,
       explanation,
       decision;
@@ -58,7 +76,7 @@ function buildSimulation(sequence, frameCount) {
       type = "hit";
       hits++;
       frequency[page]++;
-      explanation = `Page ${page} is already in Frame ${existing + 1}. This is a page hit, so its frequency increases to ${frequency[page]}.`;
+      explanation = `Page ${page} is already in Frame ${existing + 1}. Its use count is now ${frequency[page]}; it stays in memory.`;
       decision = `Page ${page} found in memory`;
     } else {
       faults++;
@@ -68,7 +86,7 @@ function buildSimulation(sequence, frameCount) {
         frames[empty] = page;
         frequency[page] = 1;
         loadedAt[page] = index;
-        explanation = `Page ${page} is not in memory. This page fault uses the empty Frame ${empty + 1}. Its frequency starts at 1.`;
+        explanation = `Page ${page} is not in memory, so this is a page fault. Frame ${empty + 1} is empty, so load it; its use count starts at 1.`;
         decision = `Load page ${page} into an empty frame`;
       } else {
         type = "replace";
@@ -78,6 +96,11 @@ function buildSimulation(sequence, frameCount) {
           (oldest, p) => (loadedAt[p] < loadedAt[oldest] ? p : oldest),
           candidates[0],
         );
+        comparison = {
+          frequency: { ...frequency },
+          pages: [...candidates],
+          selected: evicted,
+        };
         victimSlot = frames.indexOf(evicted);
         if (candidates.length > 1) tie = [...candidates];
         frames[victimSlot] = page;
@@ -87,8 +110,8 @@ function buildSimulation(sequence, frameCount) {
         loadedAt[page] = index;
         replacements++;
         explanation = tie
-          ? `Pages ${tie.join(" and ")} are tied at frequency ${highest}. FIFO breaks the tie: page ${evicted} was loaded earliest, so it is removed. Page ${page} enters Frame ${victimSlot + 1} with frequency 1.`
-          : `Page ${evicted} has the highest frequency (${highest}), so MFU removes it. Page ${page} enters the same frame with its frequency reset to 1.`;
+          ? `Pages ${tie.join(", ")} are tied for the highest count (${highest}). MFU chooses between them; FIFO removes page ${evicted}, loaded first.`
+          : `Memory is full. Page ${evicted} has the highest count (${highest}), so MFU removes it. Page ${page} takes its frame.`;
         decision = tie
           ? `FIFO tie-breaker selects page ${evicted}`
           : `MFU selects page ${evicted} (${highest} uses)`;
@@ -100,12 +123,14 @@ function buildSimulation(sequence, frameCount) {
       requested: page,
       frames: [...frames],
       frequency: { ...frequency },
+      totalFrequency: { ...totalFrequency },
       hits,
       faults,
       replacements,
       type,
       evicted,
       victimSlot,
+      comparison,
       explanation,
       decision,
       tie,
@@ -114,7 +139,7 @@ function buildSimulation(sequence, frameCount) {
   return history;
 }
 
-function startSimulation() {
+function startSimulation(autoPlay = true) {
   stopAutoPlay();
   try {
     const sequence = parseSequence($("pageInput").value);
@@ -122,12 +147,15 @@ function startSimulation() {
     if (!sequence.length) throw new Error("Enter at least one page number.");
     if (!Number.isInteger(frameCount) || frameCount < 1 || frameCount > 8)
       throw new Error("Choose between 1 and 8 memory frames.");
+    referencePages = [...new Set(sequence)].sort((a, b) => a - b);
+    $("frequencyTracker").replaceChildren();
     simulation = buildSimulation(sequence, frameCount);
     currentStep = 0;
     $("inputError").textContent = "";
     $("nextBtn").disabled = false;
     $("autoBtn").disabled = false;
     renderStep(0, false);
+    if (autoPlay) toggleAutoPlay();
   } catch (error) {
     $("inputError").textContent = error.message;
   }
@@ -137,14 +165,20 @@ function renderStep(step, animate = true) {
   if (!simulation.length) return;
   currentStep = Math.max(0, Math.min(step, simulation.length - 1));
   const state = simulation[currentStep];
-  const previous = simulation[Math.max(0, currentStep - 1)];
-  $("stepLabel").textContent = `STEP ${state.step} / ${simulation.length - 1}`;
-  $("currentPage").textContent = state.requested ?? "—";
-  $("hits").textContent = state.hits;
-  $("faults").textContent = state.faults;
-  $("explanation").textContent = state.explanation;
+  setAnimatedText(
+    $("stepLabel"),
+    `STEP ${state.step} / ${simulation.length - 1}`,
+    animate,
+  );
+  setAnimatedText($("currentPage"), state.requested ?? "—", animate);
+  setAnimatedText($("hits"), state.hits, animate);
+  setAnimatedText($("faults"), state.faults, animate);
+  setAnimatedText($("explanation"), state.explanation, animate);
   $("decisionState").innerHTML =
-    `<span class="decision-icon">${state.type === "hit" ? "✓" : state.type === "fault" ? "+" : state.type === "replace" ? "↻" : "◎"}</span><span>${state.decision}</span>`;
+    `<span class="decision-icon">${state.type === "hit" ? "✓" : state.type === "fault" ? "+" : state.type === "replace" ? "↻" : "◎"}</span><span class="decision-label">${state.decision}</span>`;
+  if (animate) {
+    $("decisionState").querySelector(".decision-label").classList.add("content-update");
+  }
 
   const status = $("statusLabel");
   status.className = `status-badge ${state.type === "hit" ? "status-hit" : state.type === "fault" ? "status-fault" : state.type === "replace" ? "status-replace" : "status-idle"}`;
@@ -191,7 +225,18 @@ function renderStep(step, animate = true) {
     frame.appendChild(top);
     const pageText = document.createElement("div");
     pageText.className = "frame-page";
-    pageText.textContent = page === null ? "—" : String(page).padStart(2, "0");
+    if (effect.includes("replaced-in")) {
+      pageText.classList.add("is-replacing");
+      const outgoingPage = document.createElement("span");
+      outgoingPage.className = "page-motion page-motion-out";
+      outgoingPage.textContent = String(state.evicted).padStart(2, "0");
+      const incomingPage = document.createElement("span");
+      incomingPage.className = "page-motion page-motion-in";
+      incomingPage.textContent = String(page).padStart(2, "0");
+      pageText.append(outgoingPage, incomingPage);
+    } else {
+      pageText.textContent = page === null ? "—" : String(page).padStart(2, "0");
+    }
     frame.appendChild(pageText);
     const bottom = document.createElement("div");
     bottom.className = "frame-bottom";
@@ -205,6 +250,13 @@ function renderStep(step, animate = true) {
       effect.includes("entering") ||
       effect.includes("replaced-in")
     ) {
+      if (effect.includes("replaced-in")) {
+        const outgoingTag = document.createElement("span");
+        outgoingTag.className = "frame-tag frame-tag-out";
+        outgoingTag.textContent = `OUT ${String(state.evicted).padStart(2, "0")}`;
+        frame.appendChild(outgoingTag);
+      }
+
       const tag = document.createElement("span");
       tag.className = "frame-tag";
       tag.textContent = effect.includes("hit") ? "HIT" : "IN";
@@ -213,7 +265,7 @@ function renderStep(step, animate = true) {
     frames.appendChild(frame);
   });
 
-  renderFrequency(state);
+  renderFrequency(state, animate);
   renderHistory();
   $("progressFill").style.width =
     `${(currentStep / (simulation.length - 1)) * 100}%`;
@@ -224,53 +276,105 @@ function renderStep(step, animate = true) {
   $("autoBtn").disabled = currentStep === simulation.length - 1;
   $("autoBtn").textContent = timer ? "Ⅱ Pause" : "▶ Auto play";
 
-  $("tieNote").hidden = !state.tie;
-  $("tieNote").textContent = state.tie
-    ? `FIFO tie-break: pages ${state.tie.join(" and ")} have the same highest frequency. The oldest-loaded page is evicted.`
-    : "";
+  $("tieNote").hidden = state.type !== "replace";
+  setAnimatedText(
+    $("tieNote"),
+    state.type === "replace"
+      ? state.tie
+        ? `Tie: pages ${state.tie.join(", ")} each had ${state.comparison.frequency[state.evicted]} uses. FIFO removed ${state.evicted}; page ${state.requested} is loaded with 1 use.`
+        : `MFU removed page ${state.evicted} (${state.comparison.frequency[state.evicted]} uses). Page ${state.requested} is loaded with 1 use.`
+      : "",
+    animate,
+  );
   if (state.step === simulation.length - 1 && state.step > 0)
     showToast("Sequence complete — all page requests processed.");
 }
 
-function renderFrequency(state) {
-    const container = $("frequencyTracker");
+function renderFrequency(state, animate = false) {
+  const container = $("frequencyTracker");
+  const comparison = state.comparison;
+  const frequency = state.frequency;
+  const totalFrequency = state.totalFrequency ?? {};
 
-    const entries = Object.entries(state.frequency)
-        .sort((a, b) => Number(a[0]) - Number(b[0]));
+  referencePages.forEach((page) => {
+    let card = container.querySelector(`[data-page="${page}"]`);
+    if (!card) {
+      card = document.createElement("div");
+      card.className = "frequency-card";
+      card.dataset.page = page;
+      card.innerHTML =
+        '<span class="frequency-card-label"></span><span class="tally-marks"></span><strong class="tally-total"></strong>';
+      container.appendChild(card);
+    }
 
-    const slots = container.querySelectorAll(".frequency-card");
+    const memoryCount = frequency[page] ?? 0;
+    const totalCount = totalFrequency[page] ?? 0;
+    const isResident = Object.hasOwn(frequency, page);
+    const label = card.querySelector(".frequency-card-label");
+    const marks = card.querySelector(".tally-marks");
+    const total = card.querySelector(".tally-total");
 
-    slots.forEach((slot, index) => {
-        const label = slot.querySelector(".frequency-card-label");
-        const marks = slot.querySelector(".tally-marks");
-        const total = slot.querySelector(".tally-total");
+    setAnimatedText(label, `PAGE ${page}`, animate);
+    renderTallyMarks(marks, totalCount);
+    setAnimatedText(total, `${memoryCount} / ${totalCount}`, animate);
 
-        const entry = entries[index];
+    card.classList.toggle("not-resident", !isResident);
+    card.classList.toggle("comparing", comparison?.pages.includes(page) ?? false);
+    card.classList.toggle(
+      "selected-for-eviction",
+      comparison?.selected === page,
+    );
+    card.classList.toggle("current-page", state.requested === page);
+    card.title =
+      `Page ${page}: ${memoryCount} use(s) while resident, ${totalCount} total reference(s).` +
+      (comparison?.selected === page
+        ? " Selected for eviction by MFU."
+        : comparison?.pages.includes(page)
+          ? " Compared as an MFU replacement candidate."
+          : "");
+  });
+}
 
-        if (entry) {
-            const [page, count] = entry;
+function renderTallyMarks(container, count) {
+  container.replaceChildren();
 
-            label.textContent = `PAGE ${page}`;
-            marks.textContent = "|".repeat(Math.min(count, 8));
-            total.textContent = count;
+  if (count === 0) {
+    container.textContent = "—";
+    return;
+  }
 
-            slot.classList.remove("empty-slot");
-        } else {
-            label.textContent = "EMPTY";
-            marks.textContent = "—";
-            total.textContent = "0";
+  const visibleMarks = Math.min(count, 20);
+  for (let index = 0; index < visibleMarks; index += 5) {
+    const group = document.createElement("span");
+    const marksInGroup = Math.min(5, visibleMarks - index);
+    group.className = `tally-group${marksInGroup === 5 ? " complete" : ""}`;
 
-            slot.classList.add("empty-slot");
-        }
-    });
+    for (let mark = 0; mark < Math.min(marksInGroup, 4); mark++) {
+      const stroke = document.createElement("i");
+      stroke.className = "tally-stroke";
+      group.appendChild(stroke);
+    }
+
+    container.appendChild(group);
+  }
+
+  if (count > visibleMarks) {
+    const more = document.createElement("span");
+    more.className = "tally-overflow";
+    more.textContent = "…";
+    container.appendChild(more);
+  }
 }
 
 function renderHistory() {
   const container = $("historyBody");
   container.innerHTML = "";
-  simulation.slice(1).forEach((state, index) => {
-    const item = document.createElement("div");
+  simulation.slice(1).forEach((state) => {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.dataset.step = state.step;
     item.className = `history-item ${state.type} ${state.step === currentStep ? "current" : ""}`;
+    if (state.step === currentStep) item.setAttribute("aria-current", "step");
     const label =
       state.type === "hit"
         ? "PAGE HIT"
@@ -319,8 +423,9 @@ function resetSimulation() {
   stopAutoPlay();
   simulation = [];
   currentStep = 0;
+  referencePages = [];
   $("frames").innerHTML = "";
-  renderFrequency({ frequency: {} });
+  $("frequencyTracker").replaceChildren();
   $("historyBody").innerHTML =
     '<div class="history-empty">Your page-by-page history will appear here.</div>';
   $("currentPage").textContent = "—";
@@ -328,7 +433,7 @@ function resetSimulation() {
   $("statusLabel").className = "status-badge status-idle";
   $("statusLabel").textContent = "READY";
   $("decisionState").innerHTML =
-    '<span class="decision-icon">◎</span><span>Waiting for simulation</span>';
+    '<span class="decision-icon">◎</span><span class="decision-label">Waiting for simulation</span>';
   $("explanation").textContent =
     "Press Start simulation to begin. The simulator will explain each page access as it happens.";
   $("hits").textContent = "0";
@@ -347,10 +452,16 @@ $("resetBtn").addEventListener("click", resetSimulation);
 $("nextBtn").addEventListener("click", nextStep);
 $("prevBtn").addEventListener("click", previousStep);
 $("autoBtn").addEventListener("click", toggleAutoPlay);
+$("historyBody").addEventListener("click", (event) => {
+  const item = event.target.closest(".history-item[data-step]");
+  if (!item) return;
+  stopAutoPlay();
+  renderStep(Number(item.dataset.step), false);
+});
 $("pageInput").addEventListener("keydown", (e) => {
   if (e.key === "Enter") startSimulation();
 });
 $("frameInput").addEventListener("keydown", (e) => {
   if (e.key === "Enter") startSimulation();
 });
-startSimulation();
+startSimulation(false);
