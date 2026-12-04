@@ -17,6 +17,18 @@ function parseSequence(value) {
     });
 }
 
+function setAnimatedText(element, value, animate) {
+  const text = String(value);
+  const changed = element.textContent !== text;
+  element.textContent = text;
+  element.classList.remove("content-update");
+
+  if (animate && changed) {
+    void element.offsetWidth;
+    element.classList.add("content-update");
+  }
+}
+
 // MFU: evict the resident page with the highest frequency.
 // FIFO tie-break: among tied pages, evict the one loaded earliest.
 function buildSimulation(sequence, frameCount) {
@@ -137,14 +149,20 @@ function renderStep(step, animate = true) {
   if (!simulation.length) return;
   currentStep = Math.max(0, Math.min(step, simulation.length - 1));
   const state = simulation[currentStep];
-  const previous = simulation[Math.max(0, currentStep - 1)];
-  $("stepLabel").textContent = `STEP ${state.step} / ${simulation.length - 1}`;
-  $("currentPage").textContent = state.requested ?? "—";
-  $("hits").textContent = state.hits;
-  $("faults").textContent = state.faults;
-  $("explanation").textContent = state.explanation;
+  setAnimatedText(
+    $("stepLabel"),
+    `STEP ${state.step} / ${simulation.length - 1}`,
+    animate,
+  );
+  setAnimatedText($("currentPage"), state.requested ?? "—", animate);
+  setAnimatedText($("hits"), state.hits, animate);
+  setAnimatedText($("faults"), state.faults, animate);
+  setAnimatedText($("explanation"), state.explanation, animate);
   $("decisionState").innerHTML =
-    `<span class="decision-icon">${state.type === "hit" ? "✓" : state.type === "fault" ? "+" : state.type === "replace" ? "↻" : "◎"}</span><span>${state.decision}</span>`;
+    `<span class="decision-icon">${state.type === "hit" ? "✓" : state.type === "fault" ? "+" : state.type === "replace" ? "↻" : "◎"}</span><span class="decision-label">${state.decision}</span>`;
+  if (animate) {
+    $("decisionState").querySelector(".decision-label").classList.add("content-update");
+  }
 
   const status = $("statusLabel");
   status.className = `status-badge ${state.type === "hit" ? "status-hit" : state.type === "fault" ? "status-fault" : state.type === "replace" ? "status-replace" : "status-idle"}`;
@@ -213,7 +231,7 @@ function renderStep(step, animate = true) {
     frames.appendChild(frame);
   });
 
-  renderFrequency(state);
+  renderFrequency(state, animate);
   renderHistory();
   $("progressFill").style.width =
     `${(currentStep / (simulation.length - 1)) * 100}%`;
@@ -225,44 +243,49 @@ function renderStep(step, animate = true) {
   $("autoBtn").textContent = timer ? "Ⅱ Pause" : "▶ Auto play";
 
   $("tieNote").hidden = !state.tie;
-  $("tieNote").textContent = state.tie
-    ? `FIFO tie-break: pages ${state.tie.join(" and ")} have the same highest frequency. The oldest-loaded page is evicted.`
-    : "";
+  setAnimatedText(
+    $("tieNote"),
+    state.tie
+      ? `FIFO tie-break: pages ${state.tie.join(" and ")} have the same highest frequency. The oldest-loaded page is evicted.`
+      : "",
+    animate,
+  );
   if (state.step === simulation.length - 1 && state.step > 0)
     showToast("Sequence complete — all page requests processed.");
 }
 
-function renderFrequency(state) {
-    const container = $("frequencyTracker");
+function renderFrequency(state, animate = false) {
+  const container = $("frequencyTracker");
 
-    const entries = Object.entries(state.frequency)
-        .sort((a, b) => Number(a[0]) - Number(b[0]));
+  const entries = Object.entries(state.frequency).sort(
+    (a, b) => Number(a[0]) - Number(b[0]),
+  );
 
-    const slots = container.querySelectorAll(".frequency-card");
+  const slots = container.querySelectorAll(".frequency-card");
 
-    slots.forEach((slot, index) => {
-        const label = slot.querySelector(".frequency-card-label");
-        const marks = slot.querySelector(".tally-marks");
-        const total = slot.querySelector(".tally-total");
+  slots.forEach((slot, index) => {
+    const label = slot.querySelector(".frequency-card-label");
+    const marks = slot.querySelector(".tally-marks");
+    const total = slot.querySelector(".tally-total");
 
-        const entry = entries[index];
+    const entry = entries[index];
 
-        if (entry) {
-            const [page, count] = entry;
+    if (entry) {
+      const [page, count] = entry;
 
-            label.textContent = `PAGE ${page}`;
-            marks.textContent = "|".repeat(Math.min(count, 8));
-            total.textContent = count;
+      setAnimatedText(label, `PAGE ${page}`, animate);
+      setAnimatedText(marks, "|".repeat(Math.min(count, 8)), animate);
+      setAnimatedText(total, count, animate);
 
-            slot.classList.remove("empty-slot");
-        } else {
-            label.textContent = "EMPTY";
-            marks.textContent = "—";
-            total.textContent = "0";
+      slot.classList.remove("empty-slot");
+    } else {
+      setAnimatedText(label, "EMPTY", animate);
+      setAnimatedText(marks, "—", animate);
+      setAnimatedText(total, "0", animate);
 
-            slot.classList.add("empty-slot");
-        }
-    });
+      slot.classList.add("empty-slot");
+    }
+  });
 }
 
 function renderHistory() {
@@ -328,7 +351,7 @@ function resetSimulation() {
   $("statusLabel").className = "status-badge status-idle";
   $("statusLabel").textContent = "READY";
   $("decisionState").innerHTML =
-    '<span class="decision-icon">◎</span><span>Waiting for simulation</span>';
+    '<span class="decision-icon">◎</span><span class="decision-label">Waiting for simulation</span>';
   $("explanation").textContent =
     "Press Start simulation to begin. The simulator will explain each page access as it happens.";
   $("hits").textContent = "0";

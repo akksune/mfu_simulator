@@ -245,12 +245,17 @@ h1 span {
 .workspace {
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(300px, 0.85fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "memory side"
+    "history side";
   flex: 1;
   gap: 12px;
   min-height: 390px;
 }
 
 .memory-panel {
+  grid-area: memory;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -352,7 +357,7 @@ h1 span {
   min-height: 132px;
   padding: 10px;
   overflow: hidden;
-  border: 1.5px solid var(--ink);
+  border: 2px solid var(--ink);
   background: #f5f0e8;
 }
 
@@ -365,9 +370,11 @@ h1 span {
 }
 
 .frame-page {
+  position: relative;
   display: grid;
   place-items: center;
   flex: 1;
+  overflow: hidden;
   font: 700 34px "DM Mono", monospace;
   letter-spacing: -0.08em;
 }
@@ -398,27 +405,36 @@ h1 span {
 }
 
 .frame.hit {
-  border: 2px solid var(--green-dark);
+  border-color: var(--green-dark);
   background: #e2efdc;
-  animation: hitPulse 0.65s ease;
 }
 
 .frame.entering {
-  border: 2px solid #a48224;
+  border-color: #a48224;
   background: #f8efcf;
-  animation: pageEnter 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .frame.replacing {
-  border: 2px solid var(--red-dark);
+  border-color: var(--red-dark);
   background: #f6dfdc;
-  animation: pageExit 0.42s ease both;
 }
 
 .frame.replaced-in {
-  border: 2px solid var(--green-dark);
+  border-color: var(--green-dark);
   background: #e2efdc;
-  animation: pageEnter 0.55s ease both;
+}
+
+.frame.hit .frame-page {
+  animation: hitPulse 0.65s ease;
+}
+
+.frame.entering .frame-page,
+.frame.replaced-in .frame-page {
+  animation: pageEnter 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.frame.replacing .frame-page {
+  animation: pageExit 0.42s ease both;
 }
 
 .frame.tie {
@@ -426,9 +442,9 @@ h1 span {
   outline-offset: 2px;
 }
 
-.frame.hit::after,
-.frame.entering::after,
-.frame.replaced-in::after {
+.frame.hit .frame-page::after,
+.frame.entering .frame-page::after,
+.frame.replaced-in .frame-page::after {
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -460,6 +476,10 @@ h1 span {
 
 .frame.replacing .frame-tag {
   color: var(--red-dark);
+}
+
+.content-update {
+  animation: contentUpdate 0.24s ease-out;
 }
 
 .frame-legend {
@@ -516,6 +536,7 @@ h1 span {
 }
 
 .side-column {
+  grid-area: side;
   display: flex;
   flex-direction: column;
   align-self: start;
@@ -747,6 +768,7 @@ h1 span {
 }
 
 .history-panel {
+  grid-area: history;
   padding: 12px 15px;
 }
 
@@ -896,6 +918,11 @@ footer {
 
   .workspace {
     grid-template-columns: 1fr;
+    grid-template-rows: auto;
+    grid-template-areas:
+      "memory"
+      "side"
+      "history";
   }
 
   .side-column {
@@ -934,201 +961,220 @@ footer {
     flex-direction: column;
   }
 }
-/* =================================
-   FIXED LAYOUT: SECTIONS 03, 04, 05
-================================= */
-
-/* Keep the right-side cards in fixed positions */
+/* Keep the sidebar cards fixed while their contents update. */
 .side-column {
-    display: grid !important;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 310px 120px 130px;
-    gap: 12px;
-    height: 584px;
-    min-height: 584px;
-    align-content: start;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 310px 120px 150px;
+  align-content: start;
+  gap: 12px;
+  height: 604px;
+  min-height: 604px;
 }
 
-/* Section 03: MFU Decision */
 .decision-panel {
-    width: 100%;
-    height: 310px;
-    min-height: 310px;
-    max-height: 310px;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 310px;
+  min-height: 310px;
+  max-height: 310px;
+  overflow: hidden;
 }
 
-/* Keep explanation from changing card height */
 .decision-copy {
-    height: 34px;
-    min-height: 34px;
-    max-height: 34px;
-    overflow: hidden;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
+  display: -webkit-box;
+  height: 34px;
+  min-height: 34px;
+  max-height: 34px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
-/* Fixed frequency comparison grid */
+.decision-state {
+  height: 25px;
+  min-height: 25px;
+  overflow: hidden;
+}
+
+.decision-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 #frequencyTracker {
-    display: grid !important;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-template-rows: repeat(2, 48px);
-    gap: 6px;
-    width: 100%;
-    height: 102px;
-    min-height: 102px;
-    max-height: 102px;
-    padding-top: 6px;
-    overflow: hidden;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(2, 48px);
+  gap: 6px;
+  width: 100%;
+  height: 102px;
+  min-height: 102px;
+  max-height: 102px;
+  padding-top: 6px;
+  overflow: hidden;
 }
 
-/* Permanent frequency cards */
 .frequency-card {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    width: 100%;
-    height: 48px;
-    min-height: 48px;
-    padding: 3px;
-    overflow: hidden;
-    border: 1px solid var(--line);
-    background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  height: 48px;
+  min-height: 48px;
+  padding: 3px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--paper);
 }
 
 .frequency-card-label {
-    font: 8px "DM Mono", monospace;
-    color: var(--muted);
+  color: var(--muted);
+  font: 8px "DM Mono", monospace;
 }
 
 .tally-marks {
-    display: block;
-    height: 12px;
-    max-width: 100%;
-    overflow: hidden;
-    white-space: nowrap;
-    color: var(--purple-dark);
-    font: 12px "DM Mono", monospace;
-    letter-spacing: 1px;
-    line-height: 12px;
+  display: block;
+  height: 12px;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--purple-dark);
+  font: 12px "DM Mono", monospace;
+  letter-spacing: 1px;
+  line-height: 12px;
+  white-space: nowrap;
 }
 
 .tally-total {
-    font: bold 10px "DM Mono", monospace;
+  font: bold 10px "DM Mono", monospace;
 }
 
-/* Reserve space for tie-break message */
 .tie-note {
-    display: block;
-    height: 32px;
-    min-height: 32px;
-    max-height: 32px;
-    margin-top: 5px;
-    padding: 5px 7px;
-    overflow: hidden;
-    font-size: 8px;
-    line-height: 1.3;
-    visibility: visible;
+  display: block;
+  height: 32px;
+  min-height: 32px;
+  max-height: 32px;
+  margin-top: 5px;
+  padding: 5px 7px;
+  overflow: hidden;
+  font-size: 8px;
+  line-height: 1.3;
+  visibility: visible;
 }
 
 .tie-note[hidden] {
-    display: block !important;
-    visibility: hidden;
+  display: block;
+  visibility: hidden;
 }
 
-/* Section 04: Live Totals */
 .stats-panel {
-    width: 100%;
-    height: 120px;
-    min-height: 120px;
-    max-height: 120px;
-    overflow: hidden;
+  width: 100%;
+  height: 120px;
+  min-height: 120px;
+  max-height: 120px;
+  overflow: hidden;
 }
 
 .stats-grid {
-    height: 68px;
-    margin-top: 8px;
+  height: 62px;
+  margin-top: 8px;
 }
 
 .stat-card {
-    height: 68px;
-    min-height: 68px;
-    justify-content: space-between;
-    padding: 6px 9px;
-    overflow: hidden;
+  height: 62px;
+  min-height: 62px;
+  justify-content: space-between;
+  padding: 6px 9px;
+  overflow: hidden;
 }
 
 .stat-card strong {
-    font-size: 23px;
+  font-size: 23px;
 }
 
-/* Section 05: Playback */
 .controls-panel {
-    width: 100%;
-    height: 130px;
-    min-height: 130px;
-    max-height: 130px;
-    overflow: hidden;
+  width: 100%;
+  height: 150px;
+  min-height: 150px;
+  max-height: 150px;
+  overflow: hidden;
 }
 
 .playback-buttons {
-    margin-top: 9px;
+  margin-top: 9px;
 }
 
 .playback-buttons .button {
-    height: 34px;
-    min-height: 34px;
+  height: 34px;
+  min-height: 34px;
 }
 
 .keyboard-hint {
-    height: 12px;
-    overflow: hidden;
-    white-space: nowrap;
+  height: 12px;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
-/* Don't let the side panels stretch */
-.workspace {
-    align-items: start;
-}
-
-/* Keep layout responsive on smaller screens */
 @media (max-width: 850px) {
-    .side-column {
-        height: auto;
-        min-height: 0;
-        grid-template-columns: 1fr 1fr;
-        grid-template-rows: 310px 120px 130px;
-    }
+  .side-column {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: 310px 150px;
+    height: auto;
+    min-height: 0;
+  }
 
-    .decision-panel {
-        grid-column: 1 / -1;
-    }
+  .decision-panel {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (max-width: 560px) {
-    .side-column {
-        display: grid !important;
-        grid-template-columns: 1fr;
-        grid-template-rows: 310px 120px 130px;
-        height: auto;
-    }
+  .side-column {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 310px 120px 150px;
+    height: 604px;
+  }
 
-    .decision-panel {
-        grid-column: auto;
-    }
+  .decision-panel {
+    grid-column: auto;
+  }
 }
+
 .frequency-card.empty-slot {
-    background: #faf7f1;
-    border-style: dashed;
+  border-style: dashed;
+  background: #faf7f1;
 }
 
 .frequency-card.empty-slot .frequency-card-label,
 .frequency-card.empty-slot .tally-marks,
 .frequency-card.empty-slot .tally-total {
-    color: #c3bcb2;
+  color: #c3bcb2;
+}
+
+@keyframes contentUpdate {
+  from {
+    transform: translateY(3px);
+    opacity: 0.45;
+  }
+
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
 }
