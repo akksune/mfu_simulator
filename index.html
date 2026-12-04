@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MFU Memory Simulator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark">M</div>
+          <div>
+            <p class="eyebrow">OPERATING SYSTEMS · PAGE REPLACEMENT</p>
+            <h1>MFU <span>Memory Simulator</span></h1>
+          </div>
+        </div>
+        <div class="algorithm-chip">
+          <span class="live-dot"></span> MOST FREQUENTLY USED
+        </div>
+      </header>
+
+      <section class="setup-panel panel">
+        <div class="section-heading">
+          <span class="section-index">01</span>
+          <h2>Simulation setup</h2>
+        </div>
+        <div class="setup-fields">
+          <label class="field sequence-field">
+            <span>Page reference sequence</span>
+            <input
+              id="pageInput"
+              value="1, 2, 3, 1, 2, 4"
+              spellcheck="false"
+              aria-label="Page reference sequence" />
+            <small>Separate page numbers with commas or spaces.</small>
+          </label>
+          <label class="field frame-field">
+            <span>Memory frames</span>
+            <input id="frameInput" type="number" min="1" max="8" value="3" />
+            <small>Choose 1–8 frames.</small>
+          </label>
+          <div class="setup-actions">
+            <button class="button button-primary" id="startBtn">
+              Start simulation <span>↗</span>
+            </button>
+            <button class="button button-quiet" id="resetBtn">Reset</button>
+          </div>
+        </div>
+        <p class="input-error" id="inputError" role="alert"></p>
+      </section>
+
+      <section class="workspace">
+        <section class="memory-panel panel">
+          <div class="panel-heading">
+            <div>
+              <div class="section-heading">
+                <span class="section-index">02</span>
+                <h2>Memory frames</h2>
+              </div>
+              <p class="panel-subtitle">
+                Watch pages enter, get accessed, and leave memory.
+              </p>
+            </div>
+            <div class="step-pill" id="stepLabel">STEP 0 / 6</div>
+          </div>
+          <div class="request-strip">
+            <div>
+              <span class="micro-label">CURRENT REQUEST</span
+              ><strong id="currentPage">—</strong>
+            </div>
+            <div class="status-badge status-idle" id="statusLabel">READY</div>
+          </div>
+          <div class="frames" id="frames" aria-live="polite"></div>
+          <div class="frame-legend">
+            <span><i class="legend-dot hit"></i> Hit</span>
+            <span><i class="legend-dot fault"></i> New page / fault</span>
+            <span><i class="legend-dot evict"></i> Evicted page</span>
+          </div>
+          <div class="progress-wrap">
+            <div class="progress-track">
+              <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <span id="progressText">0 of 6 pages processed</span>
+          </div>
+        </section>
+
+        <aside class="side-column">
+          <section class="decision-panel panel">
+            <div class="section-heading">
+              <span class="section-index">03</span>
+              <h2>MFU decision</h2>
+            </div>
+            <div class="decision-state" id="decisionState">
+              <span class="decision-icon">◎</span
+              ><span>Waiting for simulation</span>
+            </div>
+            <p class="decision-copy" id="explanation">
+              Press <b>Start simulation</b> to begin. The simulator will explain
+              each page access as it happens.
+            </p>
+            <div class="frequency-title">
+              <span>FREQUENCY COMPARISON</span><span>USES</span>
+            </div>
+            <div class="frequency-list" id="frequencyTracker">
+              <div class="frequency-card" data-slot="0">
+                <span class="frequency-card-label">—</span>
+                <span class="tally-marks">—</span>
+                <strong class="tally-total">0</strong>
+              </div>
+              <div class="frequency-card" data-slot="1">
+                <span class="frequency-card-label">—</span>
+                <span class="tally-marks">—</span>
+                <strong class="tally-total">0</strong>
+              </div>
+              <div class="frequency-card" data-slot="2">
+                <span class="frequency-card-label">—</span>
+                <span class="tally-marks">—</span>
+                <strong class="tally-total">0</strong>
+              </div>
+              <div class="frequency-card" data-slot="3">
+                <span class="frequency-card-label">—</span>
+                <span class="tally-marks">—</span>
+                <strong class="tally-total">0</strong>
+              </div>
+              <div class="frequency-card" data-slot="4">
+                <span class="frequency-card-label">—</span>
+                <span class="tally-marks">—</span>
+                <strong class="tally-total">0</strong>
+              </div>
+              <div class="frequency-card" data-slot="5">
+                <span class="frequency-card-label">—</span>
+                <span class="tally-marks">—</span>
+                <strong class="tally-total">0</strong>
+              </div>
+              <div class="frequency-card" data-slot="6">
+                <span class="frequency-card-label">—</span>
+                <span class="tally-marks">—</span>
+                <strong class="tally-total">0</strong>
+              </div>
+              <div class="frequency-card" data-slot="7">
+                <span class="frequency-card-label">—</span>
+                <span class="tally-marks">—</span>
+                <strong class="tally-total">0</strong>
+              </div>
+            </div>
+            <div class="tie-note" id="tieNote" hidden></div>
+          </section>
+
+          <section class="stats-panel panel">
+            <div class="section-heading">
+              <span class="section-index">04</span>
+              <h2>Live totals</h2>
+            </div>
+            <div class="stats-grid">
+              <div class="stat-card hit-stat">
+                <span>PAGE HITS</span><strong id="hits">0</strong
+                ><small>Already in memory</small>
+              </div>
+              <div class="stat-card fault-stat">
+                <span>PAGE FAULTS</span><strong id="faults">0</strong
+                ><small>Not in memory</small>
+              </div>
+            </div>
+          </section>
+
+          <section class="controls-panel panel">
+            <div class="section-heading">
+              <span class="section-index">05</span>
+              <h2>Playback</h2>
+            </div>
+            <div class="playback-buttons">
+              <button class="button button-quiet" id="prevBtn" disabled>
+                ← Previous
+              </button>
+              <button class="button button-primary" id="nextBtn" disabled>
+                Next →
+              </button>
+              <button class="button button-auto" id="autoBtn" disabled>
+                ▶ Auto play
+              </button>
+            </div>
+            <p class="keyboard-hint">
+              Move through the sequence one step at a time.
+            </p>
+          </section>
+        </aside>
+      </section>
+
+      <section class="history-panel panel">
+        <div class="history-header">
+          <div class="section-heading">
+            <span class="section-index">06</span>
+            <h2>Access history</h2>
+          </div>
+          <span class="history-caption">A record of each memory decision</span>
+        </div>
+        <div class="history-list" id="historyBody">
+          <div class="history-empty">
+            Your page-by-page history will appear here.
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        <span>MFU · MOST FREQUENTLY USED</span
+        ><span
+          >Higher frequency = replacement candidate · FIFO breaks ties</span
+        >
+      </footer>
+    </main>
+    <div class="toast" id="toast" aria-live="polite"></div>
+    <script src="script.js"></script>
+  </body>
+</html>

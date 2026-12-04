@@ -1,0 +1,356 @@
+const $ = (id) => document.getElementById(id);
+
+let simulation = [];
+let currentStep = 0;
+let timer = null;
+let lastAnimationTimer = null;
+
+function parseSequence(value) {
+  return value
+    .trim()
+    .split(/[,\s]+/)
+    .filter(Boolean)
+    .map((v) => {
+      if (!/^\d+$/.test(v))
+        throw new Error(`"${v}" is not a valid page number.`);
+      return Number(v);
+    });
+}
+
+// MFU: evict the resident page with the highest frequency.
+// FIFO tie-break: among tied pages, evict the one loaded earliest.
+function buildSimulation(sequence, frameCount) {
+  const frames = Array(frameCount).fill(null);
+  const frequency = {};
+  const loadedAt = {};
+  const history = [];
+  let hits = 0,
+    faults = 0,
+    replacements = 0;
+
+  history.push({
+    step: 0,
+    requested: null,
+    frames: [...frames],
+    frequency: {},
+    hits,
+    faults,
+    replacements,
+    type: "idle",
+    evicted: null,
+    victimSlot: null,
+    explanation:
+      "Ready. The memory frames are empty. Start with the first page request.",
+    decision: "Waiting for simulation",
+    tie: null,
+  });
+
+  sequence.forEach((page, index) => {
+    const existing = frames.indexOf(page);
+    let type,
+      evicted = null,
+      victimSlot = null,
+      tie = null,
+      explanation,
+      decision;
+
+    if (existing !== -1) {
+      type = "hit";
+      hits++;
+      frequency[page]++;
+      explanation = `Page ${page} is already in Frame ${existing + 1}. This is a page hit, so its frequency increases to ${frequency[page]}.`;
+      decision = `Page ${page} found in memory`;
+    } else {
+      faults++;
+      const empty = frames.indexOf(null);
+      if (empty !== -1) {
+        type = "fault";
+        frames[empty] = page;
+        frequency[page] = 1;
+        loadedAt[page] = index;
+        explanation = `Page ${page} is not in memory. This page fault uses the empty Frame ${empty + 1}. Its frequency starts at 1.`;
+        decision = `Load page ${page} into an empty frame`;
+      } else {
+        type = "replace";
+        const highest = Math.max(...frames.map((p) => frequency[p]));
+        const candidates = frames.filter((p) => frequency[p] === highest);
+        evicted = candidates.reduce(
+          (oldest, p) => (loadedAt[p] < loadedAt[oldest] ? p : oldest),
+          candidates[0],
+        );
+        victimSlot = frames.indexOf(evicted);
+        if (candidates.length > 1) tie = [...candidates];
+        frames[victimSlot] = page;
+        delete frequency[evicted];
+        delete loadedAt[evicted];
+        frequency[page] = 1;
+        loadedAt[page] = index;
+        replacements++;
+        explanation = tie
+          ? `Pages ${tie.join(" and ")} are tied at frequency ${highest}. FIFO breaks the tie: page ${evicted} was loaded earliest, so it is removed. Page ${page} enters Frame ${victimSlot + 1} with frequency 1.`
+          : `Page ${evicted} has the highest frequency (${highest}), so MFU removes it. Page ${page} enters the same frame with its frequency reset to 1.`;
+        decision = tie
+          ? `FIFO tie-breaker selects page ${evicted}`
+          : `MFU selects page ${evicted} (${highest} uses)`;
+      }
+    }
+
+    history.push({
+      step: index + 1,
+      requested: page,
+      frames: [...frames],
+      frequency: { ...frequency },
+      hits,
+      faults,
+      replacements,
+      type,
+      evicted,
+      victimSlot,
+      explanation,
+      decision,
+      tie,
+    });
+  });
+  return history;
+}
+
+function startSimulation() {
+  stopAutoPlay();
+  try {
+    const sequence = parseSequence($("pageInput").value);
+    const frameCount = Number($("frameInput").value);
+    if (!sequence.length) throw new Error("Enter at least one page number.");
+    if (!Number.isInteger(frameCount) || frameCount < 1 || frameCount > 8)
+      throw new Error("Choose between 1 and 8 memory frames.");
+    simulation = buildSimulation(sequence, frameCount);
+    currentStep = 0;
+    $("inputError").textContent = "";
+    $("nextBtn").disabled = false;
+    $("autoBtn").disabled = false;
+    renderStep(0, false);
+  } catch (error) {
+    $("inputError").textContent = error.message;
+  }
+}
+
+function renderStep(step, animate = true) {
+  if (!simulation.length) return;
+  currentStep = Math.max(0, Math.min(step, simulation.length - 1));
+  const state = simulation[currentStep];
+  const previous = simulation[Math.max(0, currentStep - 1)];
+  $("stepLabel").textContent = `STEP ${state.step} / ${simulation.length - 1}`;
+  $("currentPage").textContent = state.requested ?? "—";
+  $("hits").textContent = state.hits;
+  $("faults").textContent = state.faults;
+  $("explanation").textContent = state.explanation;
+  $("decisionState").innerHTML =
+    `<span class="decision-icon">${state.type === "hit" ? "✓" : state.type === "fault" ? "+" : state.type === "replace" ? "↻" : "◎"}</span><span>${state.decision}</span>`;
+
+  const status = $("statusLabel");
+  status.className = `status-badge ${state.type === "hit" ? "status-hit" : state.type === "fault" ? "status-fault" : state.type === "replace" ? "status-replace" : "status-idle"}`;
+  status.textContent =
+    state.type === "hit"
+      ? "PAGE HIT"
+      : state.type === "fault"
+        ? "PAGE FAULT"
+        : state.type === "replace"
+          ? "PAGE FAULT · REPLACEMENT"
+          : "READY";
+
+  const frames = $("frames");
+  frames.innerHTML = "";
+  state.frames.forEach((page, i) => {
+    const frame = document.createElement("div");
+    let effect = "";
+    if (
+      animate &&
+      currentStep > 0 &&
+      state.type === "hit" &&
+      page === state.requested
+    )
+      effect = "hit";
+    if (
+      animate &&
+      currentStep > 0 &&
+      state.type === "fault" &&
+      i === state.frames.indexOf(state.requested)
+    )
+      effect = "entering";
+    if (
+      animate &&
+      currentStep > 0 &&
+      state.type === "replace" &&
+      i === state.victimSlot
+    )
+      effect = "replaced-in";
+    if (state.tie && state.tie.includes(page)) effect += " tie";
+    frame.className = `frame ${page === null ? "empty" : ""} ${effect}`.trim();
+    const top = document.createElement("div");
+    top.className = "frame-top";
+    top.innerHTML = `<span>MEMORY SLOT</span><span>${String(i + 1).padStart(2, "0")}</span>`;
+    frame.appendChild(top);
+    const pageText = document.createElement("div");
+    pageText.className = "frame-page";
+    pageText.textContent = page === null ? "—" : String(page).padStart(2, "0");
+    frame.appendChild(pageText);
+    const bottom = document.createElement("div");
+    bottom.className = "frame-bottom";
+    bottom.innerHTML =
+      page === null
+        ? `<span>EMPTY FRAME</span>`
+        : `<span>FREQUENCY</span><span class="frequency-badge">×${state.frequency[page]}</span>`;
+    frame.appendChild(bottom);
+    if (
+      effect.includes("hit") ||
+      effect.includes("entering") ||
+      effect.includes("replaced-in")
+    ) {
+      const tag = document.createElement("span");
+      tag.className = "frame-tag";
+      tag.textContent = effect.includes("hit") ? "HIT" : "IN";
+      frame.appendChild(tag);
+    }
+    frames.appendChild(frame);
+  });
+
+  renderFrequency(state);
+  renderHistory();
+  $("progressFill").style.width =
+    `${(currentStep / (simulation.length - 1)) * 100}%`;
+  $("progressText").textContent =
+    `${currentStep} of ${simulation.length - 1} pages processed`;
+  $("prevBtn").disabled = currentStep === 0;
+  $("nextBtn").disabled = currentStep === simulation.length - 1;
+  $("autoBtn").disabled = currentStep === simulation.length - 1;
+  $("autoBtn").textContent = timer ? "Ⅱ Pause" : "▶ Auto play";
+
+  $("tieNote").hidden = !state.tie;
+  $("tieNote").textContent = state.tie
+    ? `FIFO tie-break: pages ${state.tie.join(" and ")} have the same highest frequency. The oldest-loaded page is evicted.`
+    : "";
+  if (state.step === simulation.length - 1 && state.step > 0)
+    showToast("Sequence complete — all page requests processed.");
+}
+
+function renderFrequency(state) {
+    const container = $("frequencyTracker");
+
+    const entries = Object.entries(state.frequency)
+        .sort((a, b) => Number(a[0]) - Number(b[0]));
+
+    const slots = container.querySelectorAll(".frequency-card");
+
+    slots.forEach((slot, index) => {
+        const label = slot.querySelector(".frequency-card-label");
+        const marks = slot.querySelector(".tally-marks");
+        const total = slot.querySelector(".tally-total");
+
+        const entry = entries[index];
+
+        if (entry) {
+            const [page, count] = entry;
+
+            label.textContent = `PAGE ${page}`;
+            marks.textContent = "|".repeat(Math.min(count, 8));
+            total.textContent = count;
+
+            slot.classList.remove("empty-slot");
+        } else {
+            label.textContent = "EMPTY";
+            marks.textContent = "—";
+            total.textContent = "0";
+
+            slot.classList.add("empty-slot");
+        }
+    });
+}
+
+function renderHistory() {
+  const container = $("historyBody");
+  container.innerHTML = "";
+  simulation.slice(1).forEach((state, index) => {
+    const item = document.createElement("div");
+    item.className = `history-item ${state.type} ${state.step === currentStep ? "current" : ""}`;
+    const label =
+      state.type === "hit"
+        ? "PAGE HIT"
+        : state.type === "replace"
+          ? "REPLACED"
+          : "PAGE FAULT";
+    item.innerHTML = `<span class="history-step">STEP ${state.step}</span><strong>${String(state.requested).padStart(2, "0")}</strong><small>${label}</small>`;
+    item.title = state.explanation;
+    container.appendChild(item);
+  });
+}
+
+function showToast(message) {
+  const toast = $("toast");
+  toast.textContent = message;
+  toast.classList.add("show");
+  clearTimeout(lastAnimationTimer);
+  lastAnimationTimer = setTimeout(() => toast.classList.remove("show"), 1800);
+}
+function stopAutoPlay() {
+  if (timer) clearInterval(timer);
+  timer = null;
+  if ($("autoBtn")) $("autoBtn").textContent = "▶ Auto play";
+}
+function nextStep() {
+  if (currentStep < simulation.length - 1) renderStep(currentStep + 1);
+  if (currentStep === simulation.length - 1) stopAutoPlay();
+}
+function previousStep() {
+  stopAutoPlay();
+  if (currentStep > 0) renderStep(currentStep - 1, false);
+}
+function toggleAutoPlay() {
+  if (timer) {
+    stopAutoPlay();
+    return;
+  }
+  if (currentStep >= simulation.length - 1) return;
+  timer = setInterval(() => {
+    if (currentStep < simulation.length - 1) nextStep();
+    else stopAutoPlay();
+  }, 1150);
+  $("autoBtn").textContent = "Ⅱ Pause";
+}
+function resetSimulation() {
+  stopAutoPlay();
+  simulation = [];
+  currentStep = 0;
+  $("frames").innerHTML = "";
+  renderFrequency({ frequency: {} });
+  $("historyBody").innerHTML =
+    '<div class="history-empty">Your page-by-page history will appear here.</div>';
+  $("currentPage").textContent = "—";
+  $("stepLabel").textContent = "STEP 0 / 0";
+  $("statusLabel").className = "status-badge status-idle";
+  $("statusLabel").textContent = "READY";
+  $("decisionState").innerHTML =
+    '<span class="decision-icon">◎</span><span>Waiting for simulation</span>';
+  $("explanation").textContent =
+    "Press Start simulation to begin. The simulator will explain each page access as it happens.";
+  $("hits").textContent = "0";
+  $("faults").textContent = "0";
+  $("progressFill").style.width = "0%";
+  $("progressText").textContent = "0 of 0 pages processed";
+  $("prevBtn").disabled = true;
+  $("nextBtn").disabled = true;
+  $("autoBtn").disabled = true;
+  $("tieNote").hidden = true;
+  $("inputError").textContent = "";
+}
+
+$("startBtn").addEventListener("click", startSimulation);
+$("resetBtn").addEventListener("click", resetSimulation);
+$("nextBtn").addEventListener("click", nextStep);
+$("prevBtn").addEventListener("click", previousStep);
+$("autoBtn").addEventListener("click", toggleAutoPlay);
+$("pageInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") startSimulation();
+});
+$("frameInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") startSimulation();
+});
+startSimulation();
