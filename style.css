@@ -687,10 +687,10 @@ h1 span {
   box-shadow: 0 0 0 2px rgb(232 203 114 / 45%);
 }
 
-.frequency-card.selected-for-eviction {
-  border-color: var(--red-dark);
-  background: #f6dfdc;
-  box-shadow: 0 0 0 2px rgb(223 152 144 / 45%);
+.frequency-card.current-page {
+  border-color: var(--green-dark);
+  background: #e2efdc;
+  box-shadow: 0 0 0 2px rgb(169 201 157 / 45%);
 }
 
 .frequency-card-label {

@@ -95,7 +95,6 @@ function buildSimulation(sequence, frameCount) {
         comparison = {
           frequency: { ...frequency },
           pages: [...candidates],
-          selected: evicted,
         };
         victimSlot = frames.indexOf(evicted);
         if (candidates.length > 1) tie = [...candidates];
@@ -251,11 +250,13 @@ function renderStep(step, animate = true) {
   $("autoBtn").disabled = currentStep === simulation.length - 1;
   $("autoBtn").textContent = timer ? "Ⅱ Pause" : "▶ Auto play";
 
-  $("tieNote").hidden = !state.tie;
+  $("tieNote").hidden = state.type !== "replace";
   setAnimatedText(
     $("tieNote"),
-    state.tie
-      ? `FIFO tie-break: pages ${state.tie.join(" and ")} have the same highest frequency. The oldest-loaded page is evicted.`
+    state.type === "replace"
+      ? state.tie
+        ? `Tie: pages ${state.tie.join(", ")} each had ${state.comparison.frequency[state.evicted]} uses. FIFO removed ${state.evicted}; page ${state.requested} is loaded with 1 use.`
+        : `MFU removed page ${state.evicted} (${state.comparison.frequency[state.evicted]} uses). Page ${state.requested} is loaded with 1 use.`
       : "",
     animate,
   );
@@ -266,7 +267,7 @@ function renderStep(step, animate = true) {
 function renderFrequency(state, animate = false) {
   const container = $("frequencyTracker");
   const comparison = state.comparison;
-  const frequency = comparison?.frequency ?? state.frequency;
+  const frequency = state.frequency;
 
   const entries = Object.entries(frequency).sort(
     (a, b) => Number(a[0]) - Number(b[0]),
@@ -291,22 +292,22 @@ function renderFrequency(state, animate = false) {
 
       slot.classList.remove("empty-slot");
       slot.classList.toggle("comparing", comparison?.pages.includes(page) ?? false);
-      slot.classList.toggle(
-        "selected-for-eviction",
-        comparison?.selected === page,
-      );
-      slot.title = comparison?.pages.includes(page)
-        ? comparison.selected === page
-          ? `Page ${page} is an MFU candidate and is selected for eviction.`
-          : `Page ${page} is tied for the highest frequency.`
-        : "";
+      slot.classList.toggle("current-page", state.requested === page);
+      slot.title = state.requested === page
+        ? `Page ${page} was just accessed. Its use count is ${count}.`
+        : comparison?.pages.includes(page)
+          ? `Page ${page} is tied for the highest frequency.`
+          : "";
     } else {
       setAnimatedText(label, "EMPTY", animate);
       setAnimatedText(marks, "—", animate);
       setAnimatedText(total, "0", animate);
 
       slot.classList.add("empty-slot");
-      slot.classList.remove("comparing", "selected-for-eviction");
+      slot.classList.remove(
+        "comparing",
+        "current-page",
+      );
       slot.removeAttribute("title");
     }
   });
