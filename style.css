@@ -583,12 +583,28 @@ h1 span {
 
 .frequency-title {
   display: flex;
+  align-items: center;
   justify-content: space-between;
+  gap: 6px;
   padding: 7px 0;
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
   color: var(--muted);
   font-size: 8px;
+}
+
+.candidate-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.candidate-key i {
+  width: 7px;
+  height: 7px;
+  border: 1px solid #a48224;
+  background: #f8efcf;
 }
 
 .frequency-list {
@@ -653,6 +669,18 @@ h1 span {
   border: 2px solid var(--line);
   background: var(--paper);
   text-align: center;
+}
+
+.frequency-card.comparing {
+  border-color: #a48224;
+  background: #f8efcf;
+  box-shadow: 0 0 0 2px rgb(232 203 114 / 45%);
+}
+
+.frequency-card.selected-for-eviction {
+  border-color: var(--red-dark);
+  background: #f6dfdc;
+  box-shadow: 0 0 0 2px rgb(223 152 144 / 45%);
 }
 
 .frequency-card-label {

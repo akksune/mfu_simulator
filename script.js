@@ -51,6 +51,7 @@ function buildSimulation(sequence, frameCount) {
     type: "idle",
     evicted: null,
     victimSlot: null,
+    comparison: null,
     explanation:
       "Ready. The memory frames are empty. Start with the first page request.",
     decision: "Waiting for simulation",
@@ -62,6 +63,7 @@ function buildSimulation(sequence, frameCount) {
     let type,
       evicted = null,
       victimSlot = null,
+      comparison = null,
       tie = null,
       explanation,
       decision;
@@ -90,6 +92,11 @@ function buildSimulation(sequence, frameCount) {
           (oldest, p) => (loadedAt[p] < loadedAt[oldest] ? p : oldest),
           candidates[0],
         );
+        comparison = {
+          frequency: { ...frequency },
+          pages: [...candidates],
+          selected: evicted,
+        };
         victimSlot = frames.indexOf(evicted);
         if (candidates.length > 1) tie = [...candidates];
         frames[victimSlot] = page;
@@ -118,6 +125,7 @@ function buildSimulation(sequence, frameCount) {
       type,
       evicted,
       victimSlot,
+      comparison,
       explanation,
       decision,
       tie,
@@ -256,8 +264,10 @@ function renderStep(step, animate = true) {
 
 function renderFrequency(state, animate = false) {
   const container = $("frequencyTracker");
+  const comparison = state.comparison;
+  const frequency = comparison?.frequency ?? state.frequency;
 
-  const entries = Object.entries(state.frequency).sort(
+  const entries = Object.entries(frequency).sort(
     (a, b) => Number(a[0]) - Number(b[0]),
   );
 
@@ -269,21 +279,34 @@ function renderFrequency(state, animate = false) {
     const total = slot.querySelector(".tally-total");
 
     const entry = entries[index];
+    const page = entry ? Number(entry[0]) : null;
 
     if (entry) {
-      const [page, count] = entry;
+      const [, count] = entry;
 
       setAnimatedText(label, `PAGE ${page}`, animate);
       setAnimatedText(marks, "|".repeat(Math.min(count, 8)), animate);
       setAnimatedText(total, count, animate);
 
       slot.classList.remove("empty-slot");
+      slot.classList.toggle("comparing", comparison?.pages.includes(page) ?? false);
+      slot.classList.toggle(
+        "selected-for-eviction",
+        comparison?.selected === page,
+      );
+      slot.title = comparison?.pages.includes(page)
+        ? comparison.selected === page
+          ? `Page ${page} is an MFU candidate and is selected for eviction.`
+          : `Page ${page} is tied for the highest frequency.`
+        : "";
     } else {
       setAnimatedText(label, "EMPTY", animate);
       setAnimatedText(marks, "—", animate);
       setAnimatedText(total, "0", animate);
 
       slot.classList.add("empty-slot");
+      slot.classList.remove("comparing", "selected-for-eviction");
+      slot.removeAttribute("title");
     }
   });
 }
