@@ -53,7 +53,7 @@ function buildSimulation(sequence, frameCount) {
     victimSlot: null,
     comparison: null,
     explanation:
-      "Ready. The memory frames are empty. Start with the first page request.",
+      "Start begins automatic playback. Watch the page requests and counts update as the simulation runs.",
     decision: "Waiting for simulation",
     tie: null,
   });
@@ -72,7 +72,7 @@ function buildSimulation(sequence, frameCount) {
       type = "hit";
       hits++;
       frequency[page]++;
-      explanation = `Page ${page} is already in Frame ${existing + 1}. This is a page hit, so its frequency increases to ${frequency[page]}.`;
+      explanation = `Page ${page} is already in Frame ${existing + 1}. Its use count is now ${frequency[page]}; it stays in memory.`;
       decision = `Page ${page} found in memory`;
     } else {
       faults++;
@@ -82,7 +82,7 @@ function buildSimulation(sequence, frameCount) {
         frames[empty] = page;
         frequency[page] = 1;
         loadedAt[page] = index;
-        explanation = `Page ${page} is not in memory. This page fault uses the empty Frame ${empty + 1}. Its frequency starts at 1.`;
+        explanation = `Page ${page} is not in memory, so this is a page fault. Frame ${empty + 1} is empty, so load it; its use count starts at 1.`;
         decision = `Load page ${page} into an empty frame`;
       } else {
         type = "replace";
@@ -106,8 +106,8 @@ function buildSimulation(sequence, frameCount) {
         loadedAt[page] = index;
         replacements++;
         explanation = tie
-          ? `Pages ${tie.join(" and ")} are tied at frequency ${highest}. FIFO breaks the tie: page ${evicted} was loaded earliest, so it is removed. Page ${page} enters Frame ${victimSlot + 1} with frequency 1.`
-          : `Page ${evicted} has the highest frequency (${highest}), so MFU removes it. Page ${page} enters the same frame with its frequency reset to 1.`;
+          ? `Pages ${tie.join(", ")} are tied for the highest count (${highest}). MFU chooses between them; FIFO removes page ${evicted}, loaded first.`
+          : `Memory is full. Page ${evicted} has the highest count (${highest}), so MFU removes it. Page ${page} takes its frame.`;
         decision = tie
           ? `FIFO tie-breaker selects page ${evicted}`
           : `MFU selects page ${evicted} (${highest} uses)`;
@@ -134,7 +134,7 @@ function buildSimulation(sequence, frameCount) {
   return history;
 }
 
-function startSimulation() {
+function startSimulation(autoPlay = true) {
   stopAutoPlay();
   try {
     const sequence = parseSequence($("pageInput").value);
@@ -148,6 +148,7 @@ function startSimulation() {
     $("nextBtn").disabled = false;
     $("autoBtn").disabled = false;
     renderStep(0, false);
+    if (autoPlay) toggleAutoPlay();
   } catch (error) {
     $("inputError").textContent = error.message;
   }
@@ -399,4 +400,4 @@ $("pageInput").addEventListener("keydown", (e) => {
 $("frameInput").addEventListener("keydown", (e) => {
   if (e.key === "Enter") startSimulation();
 });
-startSimulation();
+startSimulation(false);
