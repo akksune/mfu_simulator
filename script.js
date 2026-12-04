@@ -369,9 +369,12 @@ function renderTallyMarks(container, count) {
 function renderHistory() {
   const container = $("historyBody");
   container.innerHTML = "";
-  simulation.slice(1).forEach((state, index) => {
-    const item = document.createElement("div");
+  simulation.slice(1).forEach((state) => {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.dataset.step = state.step;
     item.className = `history-item ${state.type} ${state.step === currentStep ? "current" : ""}`;
+    if (state.step === currentStep) item.setAttribute("aria-current", "step");
     const label =
       state.type === "hit"
         ? "PAGE HIT"
@@ -449,6 +452,12 @@ $("resetBtn").addEventListener("click", resetSimulation);
 $("nextBtn").addEventListener("click", nextStep);
 $("prevBtn").addEventListener("click", previousStep);
 $("autoBtn").addEventListener("click", toggleAutoPlay);
+$("historyBody").addEventListener("click", (event) => {
+  const item = event.target.closest(".history-item[data-step]");
+  if (!item) return;
+  stopAutoPlay();
+  renderStep(Number(item.dataset.step), false);
+});
 $("pageInput").addEventListener("keydown", (e) => {
   if (e.key === "Enter") startSimulation();
 });

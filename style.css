@@ -826,6 +826,22 @@ h1 span {
   padding: 8px;
   border: 1px solid var(--line);
   background: #faf7f1;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+
+.history-item:hover {
+  border-color: var(--purple-dark);
+}
+
+.history-item:focus-visible {
+  outline: 2px solid var(--purple-dark);
+  outline-offset: 2px;
 }
 
 .history-item.current {
